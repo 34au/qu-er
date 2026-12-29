@@ -1,6 +1,6 @@
-const C='quer-v2';
+const C='quer-v3';
 const FILES=['./','index.html','manifest.json','icon.png'];
-const LIBS=['https://cdn.tailwindcss.com','https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js'];
+const LIBS=['https://cdn.tailwindcss.com','https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js','https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(async c=>{
   await c.addAll(FILES.map(u=>new Request(u,{cache:'reload'})));
   await Promise.all(LIBS.map(async u=>c.put(u,await fetch(u,{mode:'no-cors'}))));
