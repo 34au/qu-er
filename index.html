@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en" class="dark"><head><style>@layer robin-canvas-defaults{:where(canvas,button,button *,[role="button"],[role="button"] *,[role="slider"],[role="slider"] *,[role="switch"],[role="switch"] *,[role="tab"],[role="tab"] *,input[type="button"],input[type="submit"],input[type="reset"]){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}:where(button,[role="button"],input[type="button"],input[type="submit"],input[type="reset"]){touch-action:manipulation}input:not([type="button"]):not([type="submit"]):not([type="reset"]),textarea,[contenteditable]:not([contenteditable="false"]),[contenteditable]:not([contenteditable="false"]) *{-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default}}</style><script>(function(){
+function slug(s){
+  try{return s.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu,'').replace(/\s+/g,'-');}
+  catch(e){return s.trim().toLowerCase().replace(/[^a-z0-9\s_-]/g,'').replace(/\s+/g,'-');}
+}
+function findHashTarget(hash){
+  if(!hash||hash==='#')return null;
+  var raw=hash.charAt(0)==='#'?hash.slice(1):hash;
+  var dec=raw;
+  try{dec=decodeURIComponent(raw);}catch(e){}
+  var el=document.getElementById(raw)||document.getElementById(dec);
+  if(el)return el;
+  try{
+    if(typeof CSS!=='undefined'&&CSS.escape){
+      el=document.querySelector('[name="'+CSS.escape(raw)+'"]')||
+         document.querySelector('[name="'+CSS.escape(dec)+'"]');
+    }else{
+      var named=document.getElementsByName(raw);
+      if(named&&named.length>0)return named[0];
+    }
+  }catch(e){}
+  if(el)return el;
+  var targetSlug=slug(dec);
+  if(targetSlug){
+    var headings=document.querySelectorAll('h1,h2,h3,h4,h5,h6');
+    for(var i=0;i<headings.length;i++){
+      if(slug(headings[i].textContent||'')===targetSlug)return headings[i];
+    }
+  }
+  return null;
+}
+function getInPageHash(a,href){
+  if(href.charAt(0)==='#')return href;
+  try{
+    var u=new URL(href,window.location.href);
+    if(u.hash&&u.origin===window.location.origin&&u.pathname===window.location.pathname){
+      return u.hash;
+    }
+  }catch(e){}
+  return null;
+}
+function findAnchor(target){
+  var el=target instanceof Element?target:(target&&target.parentElement?target.parentElement:null);
+  return el&&typeof el.closest==='function'?el.closest('a'):null;
+}
+function configureAnchor(a){
+  var href=a.getAttribute('href');
+  if(!href||href.trim().toLowerCase().indexOf('javascript:')===0||a.hasAttribute('download'))return;
+  if(getInPageHash(a,href)!==null)return;
+  var t=a.getAttribute('target');
+  if(!t||t.toLowerCase()!=='_blank'){a.setAttribute('target','_blank');}
+  if(!a.getAttribute('rel')){a.setAttribute('rel','noopener noreferrer');}
+}
+function configureAllAnchors(){
+  var anchors=document.querySelectorAll('a[href]');
+  for(var i=0;i<anchors.length;i++){configureAnchor(anchors[i]);}
+}
+if(document.readyState==='loading'){
+  document.addEventListener('DOMContentLoaded',configureAllAnchors,{once:true});
+}else{
+  configureAllAnchors();
+}
+document.addEventListener('click',function(event){
+  var a=findAnchor(event.target);
+  if(a)configureAnchor(a);
+},{capture:true});
+document.addEventListener('click',function(event){
+  if(event.defaultPrevented)return;
+  var a=findAnchor(event.target);
+  if(!a)return;
+  var href=a.getAttribute('href');
+  if(!href||href.trim().toLowerCase().indexOf('javascript:')===0||a.hasAttribute('download'))return;
+  var hash=getInPageHash(a,href);
+  if(hash===null)return;
+  event.preventDefault();
+  if(hash==='#'){window.scrollTo({top:0,behavior:'smooth'});return;}
+  var targetEl=findHashTarget(hash);
+  if(targetEl){targetEl.scrollIntoView({behavior:'smooth',block:'start'});}
+});
+})();</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="quEr">
+    <meta name="theme-color" content="#1A1B1E">
+    <title>quEr — Static QR Generator</title>
+    
+    <!-- Inline 180x180 App Icon (Populated dynamically as PNG for best iOS compatibility + SVG fallback) -->
+    <link rel="apple-touch-icon" href="icon.png">
+    <link rel="manifest" href="manifest.json">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+    
+    <!-- QRious (Reliable Client-Side Static QR Library) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro Text"', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        anthracite: {
+                            950: '#141517',
+                            900: '#1A1B1E',
+                            850: '#212226',
+                            800: '#2C2D32',
+                            700: '#373A40',
+                            600: '#4A4D55',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Native iOS feel and smooth interactions */
+        * {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        
+        input, textarea, select {
+            user-select: text;
+        }
+
+        body {
+            background-color: #141517;
+            color: #FFFFFF;
+            overflow-x: hidden;
+            overscroll-behavior-y: none;
+        }
+
+        /* Safe area support for iOS Home Screen PWA */
+        .pt-safe {
+            padding-top: max(1rem, env(safe-area-inset-top));
+        }
+        .pb-safe {
+            padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+        }
+
+        /* Haptic-like bubbly press effect */
+        .press-effect {
+            transition: transform 0.16s cubic-bezier(0.25, 1, 0.5, 1), background-color 0.2s ease, opacity 0.2s ease;
+        }
+        .press-effect:active {
+            transform: scale(0.96);
+        }
+
+        /* Smooth sliding pill tabs */
+        .tab-pill {
+            transition: all 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+        }
+
+        /* Custom subtle scrollbar */
+        ::-webkit-scrollbar {
+            width: 0px;
+            background: transparent;
+        }
+
+        /* Subtle entrance animation */
+        @keyframes fadeSlideUp {
+            from {
+                opacity: 0;
+                transform: translateY(10px) scale(0.98);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+        .animate-enter {
+            animation: fadeSlideUp 0.26s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+        }
+
+        /* Toast notification transition */
+        #toast {
+            transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease;
+        }
+    </style>
+<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, sans-serif;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.pointer-events-none{pointer-events:none}.pointer-events-auto{pointer-events:auto}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.inset-0{inset:0px}.bottom-0{bottom:0px}.bottom-1\.5{bottom:0.375rem}.left-0{left:0px}.left-1\.5{left:0.375rem}.left-1\/2{left:50%}.right-0{right:0px}.right-2{right:0.5rem}.right-3{right:0.75rem}.top-1\.5{top:0.375rem}.top-1\/2{top:50%}.top-3{top:0.75rem}.top-6{top:1.5rem}.z-10{z-index:10}.z-40{z-index:40}.z-50{z-index:50}.mx-auto{margin-left:auto;margin-right:auto}.-mt-1{margin-top:-0.25rem}.ml-0\.5{margin-left:0.125rem}.mt-4{margin-top:1rem}.block{display:block}.flex{display:flex}.grid{display:grid}.hidden{display:none}.h-1{height:0.25rem}.h-11{height:2.75rem}.h-12{height:3rem}.h-2{height:0.5rem}.h-3{height:0.75rem}.h-3\.5{height:0.875rem}.h-4{height:1rem}.h-6{height:1.5rem}.h-7{height:1.75rem}.h-8{height:2rem}.h-9{height:2.25rem}.min-h-screen{min-height:100vh}.w-10{width:2.5rem}.w-11{width:2.75rem}.w-12{width:3rem}.w-2{width:0.5rem}.w-3{width:0.75rem}.w-3\.5{width:0.875rem}.w-4{width:1rem}.w-6{width:1.5rem}.w-7{width:1.75rem}.w-8{width:2rem}.w-\[calc\(50\%-6px\)\]{width:calc(50% - 6px)}.w-full{width:100%}.flex-1{flex:1 1 0%}.flex-shrink-0{flex-shrink:0}.-translate-x-1\/2{--tw-translate-x:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.-translate-y-1\/2{--tw-translate-y:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.-translate-y-20{--tw-translate-y:-5rem;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.translate-y-full{--tw-translate-y:100%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.transform{transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.resize-none{resize:none}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.flex-col{flex-direction:column}.items-start{align-items:flex-start}.items-end{align-items:flex-end}.items-center{align-items:center}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:0.25rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-2\.5{gap:0.625rem}.gap-3{gap:0.75rem}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.5rem * var(--tw-space-y-reverse))}.space-y-2\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.625rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.625rem * var(--tw-space-y-reverse))}.space-y-3 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.75rem * var(--tw-space-y-reverse))}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.space-y-5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.overflow-y-auto{overflow-y:auto}.rounded-\[1\.5rem\]{border-radius:1.5rem}.rounded-\[14px\]{border-radius:14px}.rounded-\[2rem\]{border-radius:2rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-t-\[2\.25rem\]{border-top-left-radius:2.25rem;border-top-right-radius:2.25rem}.border{border-width:1px}.border-t{border-top-width:1px}.border-gray-500{--tw-border-opacity:1;border-color:rgb(107 114 128 / var(--tw-border-opacity, 1))}.border-white\/10{border-color:rgb(255 255 255 / 0.1)}.border-white\/15{border-color:rgb(255 255 255 / 0.15)}.border-white\/5{border-color:rgb(255 255 255 / 0.05)}.border-white\/\[0\.06\]{border-color:rgb(255 255 255 / 0.06)}.border-white\/\[0\.07\]{border-color:rgb(255 255 255 / 0.07)}.bg-\[\#141517\]{--tw-bg-opacity:1;background-color:rgb(20 21 23 / var(--tw-bg-opacity, 1))}.bg-anthracite-700{--tw-bg-opacity:1;background-color:rgb(55 58 64 / var(--tw-bg-opacity, 1))}.bg-anthracite-800{--tw-bg-opacity:1;background-color:rgb(44 45 50 / var(--tw-bg-opacity, 1))}.bg-anthracite-800\/90{background-color:rgb(44 45 50 / 0.9)}.bg-anthracite-850{--tw-bg-opacity:1;background-color:rgb(33 34 38 / var(--tw-bg-opacity, 1))}.bg-anthracite-900{--tw-bg-opacity:1;background-color:rgb(26 27 30 / var(--tw-bg-opacity, 1))}.bg-anthracite-900\/80{background-color:rgb(26 27 30 / 0.8)}.bg-black\/60{background-color:rgb(0 0 0 / 0.6)}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.bg-white\/10{background-color:rgb(255 255 255 / 0.1)}.bg-white\/15{background-color:rgb(255 255 255 / 0.15)}.bg-white\/20{background-color:rgb(255 255 255 / 0.2)}.bg-gradient-to-t{background-image:linear-gradient(to top, var(--tw-gradient-stops))}.from-anthracite-900{--tw-gradient-from:#1A1B1E var(--tw-gradient-from-position);--tw-gradient-to:rgb(26 27 30 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.via-anthracite-900\/95{--tw-gradient-to:rgb(26 27 30 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), rgb(26 27 30 / 0.95) var(--tw-gradient-via-position), var(--tw-gradient-to)}.to-transparent{--tw-gradient-to:transparent var(--tw-gradient-to-position)}.p-1{padding:0.25rem}.p-1\.5{padding:0.375rem}.p-3\.5{padding:0.875rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.p-6{padding:1.5rem}.px-1{padding-left:0.25rem;padding-right:0.25rem}.px-1\.5{padding-left:0.375rem;padding-right:0.375rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.px-6{padding-left:1.5rem;padding-right:1.5rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-16{padding-top:4rem;padding-bottom:4rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3\.5{padding-top:0.875rem;padding-bottom:0.875rem}.py-4{padding-top:1rem;padding-bottom:1rem}.pb-1{padding-bottom:0.25rem}.pb-28{padding-bottom:7rem}.pb-3{padding-bottom:0.75rem}.pb-8{padding-bottom:2rem}.pl-1\.5{padding-left:0.375rem}.pl-5{padding-left:1.25rem}.pr-12{padding-right:3rem}.pr-24{padding-right:6rem}.pt-0\.5{padding-top:0.125rem}.pt-1{padding-top:0.25rem}.pt-2{padding-top:0.5rem}.pt-3{padding-top:0.75rem}.text-center{text-align:center}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-base{font-size:1rem;line-height:1.5rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-xs{font-size:0.75rem;line-height:1rem}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.leading-tight{line-height:1.25}.tracking-tight{letter-spacing:-0.025em}.tracking-wide{letter-spacing:0.025em}.tracking-wider{letter-spacing:0.05em}.text-anthracite-900{--tw-text-opacity:1;color:rgb(26 27 30 / var(--tw-text-opacity, 1))}.text-gray-200{--tw-text-opacity:1;color:rgb(229 231 235 / var(--tw-text-opacity, 1))}.text-gray-300{--tw-text-opacity:1;color:rgb(209 213 219 / var(--tw-text-opacity, 1))}.text-gray-400{--tw-text-opacity:1;color:rgb(156 163 175 / var(--tw-text-opacity, 1))}.text-gray-500{--tw-text-opacity:1;color:rgb(107 114 128 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.placeholder-gray-500::placeholder{--tw-placeholder-opacity:1;color:rgb(107 114 128 / var(--tw-placeholder-opacity, 1))}.opacity-0{opacity:0}.shadow-\[0_-12px_40px_rgba\(0\2c 0\2c 0\2c 0\.6\)\]{--tw-shadow:0 -12px 40px rgba(0,0,0,0.6);--tw-shadow-colored:0 -12px 40px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-\[0_10px_35px_rgba\(0\2c 0\2c 0\2c 0\.5\)\]{--tw-shadow:0 10px 35px rgba(0,0,0,0.5);--tw-shadow-colored:0 10px 35px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-\[0_12px_30px_rgba\(0\2c 0\2c 0\2c 0\.4\)\]{--tw-shadow:0 12px 30px rgba(0,0,0,0.4);--tw-shadow-colored:0 12px 30px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-\[0_12px_32px_rgba\(0\2c 0\2c 0\2c 0\.35\)\]{--tw-shadow:0 12px 32px rgba(0,0,0,0.35);--tw-shadow-colored:0 12px 32px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-\[0_8px_20px_rgba\(255\2c 255\2c 255\2c 0\.12\)\]{--tw-shadow:0 8px 20px rgba(255,255,255,0.12);--tw-shadow-colored:0 8px 20px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-\[0_8px_24px_rgba\(255\2c 255\2c 255\2c 0\.16\)\]{--tw-shadow:0 8px 24px rgba(255,255,255,0.16);--tw-shadow-colored:0 8px 24px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-inner{--tw-shadow:inset 0 2px 4px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:inset 0 2px 4px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-md{--tw-shadow:0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 4px 6px -1px var(--tw-shadow-color), 0 2px 4px -2px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-sm{--tw-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.backdrop-blur-sm{--tw-backdrop-blur:blur(4px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.backdrop-blur-xl{--tw-backdrop-blur:blur(24px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition-colors{transition-property:color, background-color, border-color, fill, stroke, -webkit-text-decoration-color;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, -webkit-text-decoration-color;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-opacity{transition-property:opacity;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-transform{transition-property:transform;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.duration-300{transition-duration:300ms}.ease-out{transition-timing-function:cubic-bezier(0, 0, 0.2, 1)}.hover\:bg-anthracite-700:hover{--tw-bg-opacity:1;background-color:rgb(55 58 64 / var(--tw-bg-opacity, 1))}.hover\:bg-anthracite-800:hover{--tw-bg-opacity:1;background-color:rgb(44 45 50 / var(--tw-bg-opacity, 1))}.hover\:bg-gray-100:hover{--tw-bg-opacity:1;background-color:rgb(243 244 246 / var(--tw-bg-opacity, 1))}.hover\:bg-white\/25:hover{background-color:rgb(255 255 255 / 0.25)}.hover\:text-white:hover{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.focus\:border-white\/40:focus{border-color:rgb(255 255 255 / 0.4)}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}@media (min-width: 640px){.sm\:mb-4{margin-bottom:1rem}.sm\:max-h-\[880px\]{max-height:880px}.sm\:min-h-\[820px\]{min-height:820px}.sm\:max-w-\[410px\]{max-width:410px}.sm\:items-center{align-items:center}.sm\:rounded-\[2\.25rem\]{border-radius:2.25rem}.sm\:rounded-\[2\.75rem\]{border-radius:2.75rem}.sm\:border{border-width:1px}.sm\:border-white\/10{border-color:rgb(255 255 255 / 0.1)}.sm\:p-4{padding:1rem}.sm\:shadow-\[0_25px_70px_-15px_rgba\(0\2c 0\2c 0\2c 0\.8\)\]{--tw-shadow:0 25px 70px -15px rgba(0,0,0,0.8);--tw-shadow-colored:0 25px 70px -15px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}}</style></head>
+<body class="min-h-screen flex justify-center items-start sm:items-center sm:p-4 bg-[#141517]">
+
+    <!-- Mobile-First App Shell (Mimics native iPhone layout cleanly on desktop) -->
+    <div id="app" class="w-full sm:max-w-[410px] min-h-screen sm:min-h-[820px] sm:max-h-[880px] bg-anthracite-900 sm:rounded-[2.75rem] sm:border sm:border-white/10 sm:shadow-[0_25px_70px_-15px_rgba(0,0,0,0.8)] flex flex-col relative overflow-hidden">
+
+        <!-- Header -->
+        <header class="pt-safe px-6 pb-3 flex items-center justify-between z-10">
+            <div>
+                <h1 class="text-xl font-bold tracking-tight text-white flex items-center gap-2.5">
+                    <!-- Minimalist quEr QR + Smiley Vector Logo Mark -->
+                    <svg class="w-6 h-6 text-white flex-shrink-0" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="quEr Logo">
+                        <rect x="2" y="2" width="20" height="20" rx="6" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.6"></rect>
+                        <rect x="6" y="6" width="4.5" height="4.5" rx="1.2" fill="currentColor"></rect>
+                        <rect x="13.5" y="6" width="4.5" height="4.5" rx="1.2" fill="currentColor"></rect>
+                        <path d="M7.5 14.5C8.7 16.5 10.3 17.5 12 17.5C13.7 17.5 15.3 16.5 16.5 14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+                    </svg>
+                    quEr
+                </h1>
+                <p class="text-[11px] text-gray-400 font-medium tracking-wide">STATIC • OFFLINE • PRIVATE</p>
+            </div>
+            
+            <!-- Optional subtle color theme toggle -->
+            <button id="themeToggleBtn" title="Toggle QR Contrast Style" class="press-effect h-9 px-3.5 rounded-full bg-anthracite-800 border border-white/10 flex items-center gap-2 text-xs font-medium text-gray-200 hover:bg-anthracite-700">
+                <span id="themeDot" class="w-3 h-3 rounded-full bg-white border border-gray-500"></span>
+                <span id="themeLabel">Classic</span>
+            </button>
+        </header>
+
+        <!-- Scrollable Main Content -->
+        <main class="flex-1 overflow-y-auto px-5 pb-28 pt-2">
+            
+            <!-- CREATE VIEW -->
+            <section id="view-create" class="animate-enter space-y-5">
+                
+                <!-- Live QR Code Preview Card -->
+                <div class="bg-anthracite-850 rounded-[2rem] p-5 border border-white/[0.07] shadow-[0_12px_32px_rgba(0,0,0,0.35)] flex flex-col items-center">
+                    <div id="qrFrame" class="bg-white p-4 rounded-[1.5rem] shadow-lg transition-colors duration-300 flex items-center justify-center">
+                        <canvas id="qrCanvas" class="block rounded-lg" height="230" width="230"></canvas>
+                    </div>
+                    
+                    <div class="mt-4 w-full flex items-center justify-between px-1">
+                        <span id="qrTypeBadge" class="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/10 text-gray-200">URL</span>
+                        <span id="qrCharCount" class="text-[11px] text-gray-400 font-medium">17 chars</span>
+                    </div>
+                </div>
+
+                <!-- Bubbly Quick-Type Preset Tabs -->
+                <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar" id="presetTabs">
+                    <button data-type="url" class="preset-btn press-effect flex-shrink-0 px-4 py-2 rounded-full text-xs font-semibold bg-white text-anthracite-900 shadow-sm">
+                        URL
+                    </button>
+                    <button data-type="text" class="preset-btn press-effect flex-shrink-0 px-4 py-2 rounded-full text-xs font-semibold bg-anthracite-800 text-gray-300 border border-white/5 hover:bg-anthracite-700">
+                        Text
+                    </button>
+                    <button data-type="email" class="preset-btn press-effect flex-shrink-0 px-4 py-2 rounded-full text-xs font-semibold bg-anthracite-800 text-gray-300 border border-white/5 hover:bg-anthracite-700">
+                        Email
+                    </button>
+                    <button data-type="wifi" class="preset-btn press-effect flex-shrink-0 px-4 py-2 rounded-full text-xs font-semibold bg-anthracite-800 text-gray-300 border border-white/5 hover:bg-anthracite-700">
+                        Wi-Fi
+                    </button>
+                </div>
+
+                <!-- Dynamic Input Area -->
+                <div id="inputContainer" class="space-y-3">
+                    <!-- URL Input (Default) -->
+                    <div data-panel="url" class="input-panel relative">
+                        <input id="urlInput" type="url" inputmode="url" placeholder="https://apple.com" value="https://apple.com" class="w-full bg-anthracite-800 text-white placeholder-gray-500 text-sm font-medium pl-5 pr-24 py-4 rounded-full border border-white/10 focus:outline-none focus:border-white/40 transition-colors">
+                        <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                            <button type="button" onclick="clearField('urlInput')" class="press-effect w-8 h-8 rounded-full bg-anthracite-700 text-gray-300 flex items-center justify-center text-sm hover:text-white" title="Clear">
+                                ×
+                            </button>
+                            <button type="button" onclick="pasteToField('urlInput')" class="press-effect px-3 h-8 rounded-full bg-white/15 text-white text-xs font-semibold hover:bg-white/25">
+                                Paste
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Text Input -->
+                    <div data-panel="text" class="input-panel hidden relative">
+                        <textarea id="textInput" rows="3" placeholder="Enter any text, note, or message..." class="w-full bg-anthracite-800 text-white placeholder-gray-500 text-sm font-medium px-5 py-4 rounded-[1.5rem] border border-white/10 focus:outline-none focus:border-white/40 transition-colors resize-none"></textarea>
+                        <button type="button" onclick="clearField('textInput')" class="press-effect absolute right-3 top-3 w-7 h-7 rounded-full bg-anthracite-700 text-gray-300 flex items-center justify-center text-sm hover:text-white">
+                            ×
+                        </button>
+                    </div>
+
+                    <!-- Email Input -->
+                    <div data-panel="email" class="input-panel hidden space-y-2.5">
+                        <div class="relative">
+                            <input id="emailAddress" type="email" inputmode="email" placeholder="hello@example.com" class="w-full bg-anthracite-800 text-white placeholder-gray-500 text-sm font-medium pl-5 pr-12 py-3.5 rounded-full border border-white/10 focus:outline-none focus:border-white/40">
+                            <button type="button" onclick="clearField('emailAddress')" class="press-effect absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-anthracite-700 text-gray-300 flex items-center justify-center text-sm">×</button>
+                        </div>
+                        <input id="emailSubject" type="text" placeholder="Subject (optional)" class="w-full bg-anthracite-800 text-white placeholder-gray-500 text-sm font-medium px-5 py-3.5 rounded-full border border-white/10 focus:outline-none focus:border-white/40">
+                    </div>
+
+                    <!-- Wi-Fi Input -->
+                    <div data-panel="wifi" class="input-panel hidden space-y-2.5">
+                        <input id="wifiSsid" type="text" placeholder="Network Name (SSID)" class="w-full bg-anthracite-800 text-white placeholder-gray-500 text-sm font-medium px-5 py-3.5 rounded-full border border-white/10 focus:outline-none focus:border-white/40">
+                        <input id="wifiPassword" type="text" placeholder="Password" class="w-full bg-anthracite-800 text-white placeholder-gray-500 text-sm font-medium px-5 py-3.5 rounded-full border border-white/10 focus:outline-none focus:border-white/40">
+                        <div class="flex items-center gap-2 pt-0.5">
+                            <button type="button" data-enc="WPA" class="wifi-enc-btn press-effect flex-1 py-2.5 rounded-full text-xs font-semibold bg-white text-anthracite-900">WPA/WPA2</button>
+                            <button type="button" data-enc="WEP" class="wifi-enc-btn press-effect flex-1 py-2.5 rounded-full text-xs font-semibold bg-anthracite-800 text-gray-300 border border-white/5">WEP</button>
+                            <button type="button" data-enc="nopass" class="wifi-enc-btn press-effect flex-1 py-2.5 rounded-full text-xs font-semibold bg-anthracite-800 text-gray-300 border border-white/5">Open</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Minimal Customization: Export Size Selector -->
+                <div class="bg-anthracite-850 rounded-[1.5rem] p-3.5 border border-white/[0.06] flex items-center justify-between">
+                    <span class="text-xs font-medium text-gray-400 pl-1.5">Export Size</span>
+                    <div class="bg-anthracite-900 p-1 rounded-full flex items-center gap-1 border border-white/5">
+                        <button data-size="512" class="size-btn press-effect px-3.5 py-1.5 rounded-full text-xs font-semibold text-gray-400 hover:text-white">S</button>
+                        <button data-size="1024" class="size-btn press-effect px-3.5 py-1.5 rounded-full text-xs font-semibold bg-anthracite-700 text-white shadow-sm">M</button>
+                        <button data-size="2048" class="size-btn press-effect px-3.5 py-1.5 rounded-full text-xs font-semibold text-gray-400 hover:text-white">L</button>
+                    </div>
+                </div>
+
+                <!-- Primary & Secondary Actions -->
+                <div class="space-y-2.5 pt-1">
+                    <button id="savePngBtn" class="press-effect w-full py-4 rounded-full bg-white text-anthracite-900 font-bold text-sm tracking-wide shadow-[0_8px_24px_rgba(255,255,255,0.16)] flex items-center justify-center gap-2 hover:bg-gray-100">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        Save / Share
+                    </button>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button id="copyImgBtn" class="press-effect py-3.5 rounded-full bg-anthracite-800 border border-white/10 text-white font-semibold text-xs flex items-center justify-center gap-1.5 hover:bg-anthracite-700">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path></svg>
+                            Copy Image
+                        </button>
+                        <button id="saveHistoryBtn" class="press-effect py-3.5 rounded-full bg-anthracite-800 border border-white/10 text-white font-semibold text-xs flex items-center justify-center gap-1.5 hover:bg-anthracite-700">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path></svg>
+                            Save to History
+                        </button>
+                    </div>
+                </div>
+                <!-- Compact Install on iPhone Pill -->
+                <div class="pt-2 flex justify-center">
+                    <button id="openInstallSheetBtn" type="button" class="press-effect px-4 py-2 rounded-full bg-anthracite-850 border border-white/10 text-[11px] font-semibold tracking-wide text-gray-300 hover:text-white hover:bg-anthracite-800 flex items-center gap-1.5 shadow-sm">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+                        Install on iPhone
+                    </button>
+                </div>
+            </section>
+
+            <!-- HISTORY / SAVED VIEW -->
+            <section id="view-history" class="hidden animate-enter space-y-4">
+                <div class="flex items-center justify-between px-1">
+                    <h2 class="text-base font-bold text-white">Saved Codes</h2>
+                    <button id="clearHistoryBtn" class="press-effect text-xs font-medium text-gray-400 hover:text-white px-2.5 py-1 rounded-full bg-anthracite-800 border border-white/5">
+                        Clear All
+                    </button>
+                </div>
+
+                <div id="historyList" class="space-y-3"></div>
+
+                <div id="historyEmpty" class="py-16 text-center space-y-2">
+                    <div class="w-12 h-12 mx-auto rounded-full bg-anthracite-800 flex items-center justify-center text-gray-500">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm14 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
+                    </div>
+                    <p class="text-sm font-medium text-gray-300">No saved QR codes yet</p>
+                    <p class="text-xs text-gray-500">Tap “Save to History” to keep codes here.</p>
+                </div>
+            </section>
+        </main>
+
+        <!-- Floating Bubbly Bottom Tab Bar (iOS Style) -->
+        <nav class="absolute bottom-0 left-0 right-0 pb-safe px-6 pt-3 bg-gradient-to-t from-anthracite-900 via-anthracite-900/95 to-transparent pointer-events-none">
+            <div class="pointer-events-auto bg-anthracite-800/90 backdrop-blur-xl border border-white/10 p-1.5 rounded-full shadow-[0_10px_35px_rgba(0,0,0,0.5)] grid grid-cols-2 relative">
+                <!-- Sliding white pill background -->
+                <div id="navSlider" class="tab-pill absolute top-1.5 bottom-1.5 left-1.5 w-[calc(50%-6px)] bg-white rounded-full shadow-md"></div>
+                
+                <button data-tab="create" class="nav-btn relative z-10 py-2.5 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 text-anthracite-900 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+                    Create
+                </button>
+                <button data-tab="history" class="nav-btn relative z-10 py-2.5 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 text-gray-300 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    Saved
+                    <span id="historyBadge" class="hidden ml-0.5 px-1.5 py-0.2 rounded-full bg-anthracite-700 text-[10px] text-white">0</span>
+                </button>
+            </div>
+        </nav>
+
+        <!-- iOS-Style Floating Toast Notification -->
+        <div id="toast" class="fixed top-6 left-1/2 -translate-x-1/2 -translate-y-20 opacity-0 pointer-events-none z-50 bg-white text-anthracite-900 px-5 py-2.5 rounded-full shadow-[0_12px_30px_rgba(0,0,0,0.4)] text-xs font-bold flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-anthracite-900"></span>
+            <span id="toastText">Saved</span>
+        </div>
+
+        <!-- Install on iPhone Bottom Sheet -->
+        <div id="installSheetOverlay" class="hidden opacity-0 fixed inset-0 bg-black/60 backdrop-blur-sm z-40 transition-opacity duration-250 flex items-end justify-center">
+            <div id="installSheet" class="translate-y-full w-full sm:max-w-[410px] bg-anthracite-850 border-t sm:border border-white/10 rounded-t-[2.25rem] sm:rounded-[2.25rem] sm:mb-4 p-6 pb-8 shadow-[0_-12px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-300 ease-out space-y-5">
+                <div class="w-10 h-1 rounded-full bg-white/20 mx-auto -mt-1"></div>
+
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-[14px] bg-anthracite-900 border border-white/15 flex items-center justify-center shadow-inner">
+                            <svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <rect x="2" y="2" width="20" height="20" rx="6" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.6"></rect>
+                                <rect x="6" y="6" width="4.5" height="4.5" rx="1.2" fill="currentColor"></rect>
+                                <rect x="13.5" y="6" width="4.5" height="4.5" rx="1.2" fill="currentColor"></rect>
+                                <path d="M7.5 14.5C8.7 16.5 10.3 17.5 12 17.5C13.7 17.5 15.3 16.5 16.5 14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="text-base font-bold text-white leading-tight">Install quEr</h3>
+                            <p class="text-[11px] text-gray-400">Standalone iPhone Web App</p>
+                        </div>
+                    </div>
+                    <button id="closeInstallSheetBtn" type="button" class="press-effect w-8 h-8 rounded-full bg-anthracite-800 border border-white/10 text-gray-300 hover:text-white flex items-center justify-center text-base">×</button>
+                </div>
+
+                <!-- 3-Step Safari Instructions -->
+                <div class="space-y-2.5 bg-anthracite-900/80 rounded-[1.5rem] p-4 border border-white/[0.06]">
+                    <div class="flex items-center gap-3 text-xs text-gray-200">
+                        <span class="w-6 h-6 rounded-full bg-white text-anthracite-900 font-bold flex items-center justify-center flex-shrink-0 text-[11px]">1</span>
+                        <span>Tap the <strong class="text-white">Share</strong> button in Safari</span>
+                    </div>
+                    <div class="flex items-center gap-3 text-xs text-gray-200">
+                        <span class="w-6 h-6 rounded-full bg-white text-anthracite-900 font-bold flex items-center justify-center flex-shrink-0 text-[11px]">2</span>
+                        <span>Scroll down &amp; tap <strong class="text-white">Add to Home Screen</strong></span>
+                    </div>
+                    <div class="flex items-center gap-3 text-xs text-gray-200">
+                        <span class="w-6 h-6 rounded-full bg-white text-anthracite-900 font-bold flex items-center justify-center flex-shrink-0 text-[11px]">3</span>
+                        <span>Tap <strong class="text-white">Add</strong> in the top-right corner</span>
+                    </div>
+                </div>
+
+                
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- App State ---
+        const state = {
+            activeTab: 'create',
+            preset: 'url',
+            wifiEncryption: 'WPA',
+            exportSize: 1024,
+            invertedTheme: false, // false = Black on White (best scannability), true = White on Anthracite
+            history: (() => { try { return JSON.parse(localStorage.getItem('minimal_qr_history')) || []; } catch { return []; } })()
+        };
+
+        // --- Elements ---
+        const qrCanvas = document.getElementById('qrCanvas');
+        const qrFrame = document.getElementById('qrFrame');
+        const qrTypeBadge = document.getElementById('qrTypeBadge');
+        const qrCharCount = document.getElementById('qrCharCount');
+        const navSlider = document.getElementById('navSlider');
+        const viewCreate = document.getElementById('view-create');
+        const viewHistory = document.getElementById('view-history');
+        const historyList = document.getElementById('historyList');
+        const historyEmpty = document.getElementById('historyEmpty');
+        const historyBadge = document.getElementById('historyBadge');
+        const toast = document.getElementById('toast');
+        const toastText = document.getElementById('toastText');
+
+        // Initialize QRious instance
+        const qr = new QRious({
+            element: qrCanvas,
+            size: 230,
+            level: 'H', // High error correction for reliability
+            value: 'https://apple.com',
+            background: '#FFFFFF',
+            foreground: '#1A1B1E'
+        });
+
+        // --- Toast Helper ---
+        let toastTimer;
+        function showToast(message) {
+            toastText.textContent = message;
+            toast.classList.remove('-translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('-translate-y-20', 'opacity-0');
+            }, 2000);
+        }
+
+        // --- Build Payload String Based on Preset ---
+        function getQrValue() {
+            if (state.preset === 'url') {
+                const val = document.getElementById('urlInput').value.trim();
+                return val || 'https://apple.com';
+            }
+            if (state.preset === 'text') {
+                return document.getElementById('textInput').value.trim() || 'Hello World';
+            }
+            if (state.preset === 'email') {
+                const addr = document.getElementById('emailAddress').value.trim();
+                const subj = document.getElementById('emailSubject').value.trim();
+                if (!addr) return 'mailto:hello@example.com';
+                return subj ? `mailto:${addr}?subject=${encodeURIComponent(subj)}` : `mailto:${addr}`;
+            }
+            if (state.preset === 'wifi') {
+                const ssid = document.getElementById('wifiSsid').value.trim() || 'MyWiFi';
+                const pass = document.getElementById('wifiPassword').value;
+                const esc = v => v.replace(/([\\;,:"])/g, '\\$1');
+                const key = state.wifiEncryption === 'nopass' ? '' : `P:${esc(pass)};`;
+                return `WIFI:T:${state.wifiEncryption};S:${esc(ssid)};${key};`;
+            }
+            return 'https://apple.com';
+        }
+
+        // --- Update Live Preview ---
+        function updateQR() {
+            const value = getQrValue();
+            qr.set({
+                value: value,
+                background: state.invertedTheme ? '#1A1B1E' : '#FFFFFF',
+                foreground: state.invertedTheme ? '#FFFFFF' : '#1A1B1E',
+                size: 230
+            });
+            qrFrame.className = state.invertedTheme
+                ? 'bg-anthracite-900 p-4 rounded-[1.5rem] border border-white/15 shadow-lg transition-colors duration-300 flex items-center justify-center'
+                : 'bg-white p-4 rounded-[1.5rem] shadow-lg transition-colors duration-300 flex items-center justify-center';
+            
+            qrTypeBadge.textContent = state.preset.toUpperCase();
+            qrCharCount.textContent = `${value.length} chars`;
+        }
+
+        // --- Input Helpers ---
+        function clearField(id) {
+            const el = document.getElementById(id);
+            if (el) {
+                el.value = '';
+                el.focus();
+                updateQR();
+            }
+        }
+
+        async function pasteToField(id) {
+            try {
+                const text = await navigator.clipboard.readText();
+                if (text) {
+                    document.getElementById(id).value = text;
+                    updateQR();
+                    showToast('Pasted from clipboard');
+                }
+            } catch (err) {
+                showToast('Tap input to paste manually');
+            }
+        }
+
+        // --- Generate High-Res Data URL for Export ---
+        function generateExportDataUrl(value, size, inverted) {
+            const tempCanvas = document.createElement('canvas');
+            const padding = Math.round(size * 0.08);
+            const innerSize = size - padding * 2;
+
+            tempCanvas.width = size;
+            tempCanvas.height = size;
+            const ctx = tempCanvas.getContext('2d');
+
+            // Background with rounded look
+            ctx.fillStyle = inverted ? '#1A1B1E' : '#FFFFFF';
+            ctx.fillRect(0, 0, size, size);
+
+            const qrCanvasTemp = document.createElement('canvas');
+            new QRious({
+                element: qrCanvasTemp,
+                size: innerSize,
+                level: 'H',
+                value: value,
+                background: inverted ? '#1A1B1E' : '#FFFFFF',
+                foreground: inverted ? '#FFFFFF' : '#1A1B1E'
+            });
+
+            ctx.drawImage(qrCanvasTemp, padding, padding);
+            return tempCanvas;
+        }
+
+        // --- Share sheet (Save Image on iPhone), download elsewhere ---
+        async function shareCanvas(canvas, name) {
+            const url = canvas.toDataURL('image/png');
+            const bytes = Uint8Array.from(atob(url.split(',')[1]), c => c.charCodeAt(0));
+            const file = new File([bytes], name, { type: 'image/png' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                try { await navigator.share({ files: [file] }); }
+                catch (e) { if (e.name !== 'AbortError') showToast('Could not share'); }
+                return;
+            }
+            const a = document.createElement('a');
+            a.download = name; a.href = url; a.click();
+            showToast('Downloaded PNG');
+        }
+
+        // --- Actions ---
+        document.getElementById('savePngBtn').addEventListener('click', () => {
+            const val = getQrValue();
+            const exportCanvas = generateExportDataUrl(val, state.exportSize, state.invertedTheme);
+            shareCanvas(exportCanvas, `qr-${state.preset}-${Date.now()}.png`);
+        });
+
+        document.getElementById('copyImgBtn').addEventListener('click', async () => {
+            const val = getQrValue();
+            const exportCanvas = generateExportDataUrl(val, 1024, state.invertedTheme);
+            try {
+                const blob = new Promise(r => exportCanvas.toBlob(r, 'image/png'));
+                await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                showToast('Image copied');
+            } catch (e) {
+                showToast('Copy failed. Use Save / Share');
+            }
+        });
+
+        document.getElementById('saveHistoryBtn').addEventListener('click', () => {
+            const val = getQrValue();
+            const item = {
+                id: Date.now(),
+                type: state.preset,
+                value: val,
+                inverted: state.invertedTheme,
+                date: new Date().toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+            };
+            // Avoid duplicate at the very top
+            if (state.history.length && state.history[0].value === val && state.history[0].type === state.preset) {
+                showToast('Already saved');
+                return;
+            }
+            state.history.unshift(item);
+            if (state.history.length > 30) state.history.pop();
+            localStorage.setItem('minimal_qr_history', JSON.stringify(state.history));
+            renderHistory();
+            showToast('Saved to History');
+        });
+
+        document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+            if (!state.history.length) return;
+            state.history = [];
+            localStorage.setItem('minimal_qr_history', JSON.stringify(state.history));
+            renderHistory();
+            showToast('History cleared');
+        });
+
+        // --- History Rendering ---
+        function renderHistory() {
+            const count = state.history.length;
+            historyBadge.textContent = count;
+            historyBadge.classList.toggle('hidden', count === 0);
+
+            if (count === 0) {
+                historyList.innerHTML = '';
+                historyEmpty.classList.remove('hidden');
+                return;
+            }
+
+            historyEmpty.classList.add('hidden');
+            historyList.innerHTML = '';
+
+            state.history.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'bg-anthracite-850 border border-white/[0.06] rounded-[1.5rem] p-3.5 flex items-center gap-3.5';
+
+                const miniCanvasWrap = document.createElement('div');
+                miniCanvasWrap.className = `w-14 h-14 flex-shrink-0 rounded-xl p-1.5 flex items-center justify-center ${item.inverted ? 'bg-anthracite-900 border border-white/10' : 'bg-white'}`;
+                const miniCanvas = document.createElement('canvas');
+                new QRious({
+                    element: miniCanvas,
+                    size: 44,
+                    value: item.value,
+                    background: item.inverted ? '#1A1B1E' : '#FFFFFF',
+                    foreground: item.inverted ? '#FFFFFF' : '#1A1B1E'
+                });
+                miniCanvas.className = 'rounded';
+                miniCanvasWrap.appendChild(miniCanvas);
+
+                const info = document.createElement('div');
+                info.className = 'flex-1 min-w-0';
+                info.innerHTML = `
+                    <div class="flex items-center gap-2 mb-0.5">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-gray-300 bg-white/10 px-2 py-0.5 rounded-full">${item.type}</span>
+                        <span class="text-[10px] text-gray-500">${item.date}</span>
+                    </div>
+                    <p class="text-xs font-medium text-white truncate">${escapeHtml(item.value)}</p>
+                `;
+
+                const actions = document.createElement('div');
+                actions.className = 'flex items-center gap-1.5';
+
+                const dlBtn = document.createElement('button');
+                dlBtn.className = 'press-effect w-8 h-8 rounded-full bg-anthracite-800 hover:bg-anthracite-700 text-white flex items-center justify-center border border-white/5';
+                dlBtn.title = 'Download PNG';
+                dlBtn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>`;
+                dlBtn.onclick = () => {
+                    const c = generateExportDataUrl(item.value, state.exportSize, item.inverted);
+                    shareCanvas(c, `qr-${item.type}-${item.id}.png`);
+                };
+
+                const delBtn = document.createElement('button');
+                delBtn.className = 'press-effect w-8 h-8 rounded-full bg-anthracite-800 hover:bg-anthracite-700 text-gray-400 hover:text-white flex items-center justify-center border border-white/5';
+                delBtn.title = 'Delete';
+                delBtn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>`;
+                delBtn.onclick = () => {
+                    state.history = state.history.filter(h => h.id !== item.id);
+                    localStorage.setItem('minimal_qr_history', JSON.stringify(state.history));
+                    renderHistory();
+                    showToast('Removed');
+                };
+
+                actions.appendChild(dlBtn);
+                actions.appendChild(delBtn);
+
+                card.appendChild(miniCanvasWrap);
+                card.appendChild(info);
+                card.appendChild(actions);
+                historyList.appendChild(card);
+            });
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+        }
+
+        // --- Navigation Tabs ---
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const tab = btn.dataset.tab;
+                state.activeTab = tab;
+
+                if (tab === 'create') {
+                    navSlider.style.transform = 'translateX(0%)';
+                    viewCreate.classList.remove('hidden');
+                    viewHistory.classList.add('hidden');
+                } else {
+                    navSlider.style.transform = 'translateX(calc(100% + 0px))';
+                    viewHistory.classList.remove('hidden');
+                    viewCreate.classList.add('hidden');
+                    renderHistory();
+                }
+
+                document.querySelectorAll('.nav-btn').forEach(b => {
+                    const isActive = b.dataset.tab === tab;
+                    b.classList.toggle('text-anthracite-900', isActive);
+                    b.classList.toggle('text-gray-300', !isActive);
+                });
+            });
+        });
+
+        // --- Preset Tabs ---
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.preset = btn.dataset.type;
+
+                document.querySelectorAll('.preset-btn').forEach(b => {
+                    const active = b.dataset.type === state.preset;
+                    b.className = active
+                        ? 'preset-btn press-effect flex-shrink-0 px-4 py-2 rounded-full text-xs font-semibold bg-white text-anthracite-900 shadow-sm'
+                        : 'preset-btn press-effect flex-shrink-0 px-4 py-2 rounded-full text-xs font-semibold bg-anthracite-800 text-gray-300 border border-white/5 hover:bg-anthracite-700';
+                });
+
+                document.querySelectorAll('.input-panel').forEach(panel => {
+                    panel.classList.toggle('hidden', panel.dataset.panel !== state.preset);
+                });
+
+                updateQR();
+            });
+        });
+
+        // --- Wi-Fi Encryption Pills ---
+        document.querySelectorAll('.wifi-enc-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.wifiEncryption = btn.dataset.enc;
+                document.querySelectorAll('.wifi-enc-btn').forEach(b => {
+                    const active = b.dataset.enc === state.wifiEncryption;
+                    b.className = active
+                        ? 'wifi-enc-btn press-effect flex-1 py-2.5 rounded-full text-xs font-semibold bg-white text-anthracite-900'
+                        : 'wifi-enc-btn press-effect flex-1 py-2.5 rounded-full text-xs font-semibold bg-anthracite-800 text-gray-300 border border-white/5';
+                });
+                updateQR();
+            });
+        });
+
+        // --- Export Size Selector ---
+        document.querySelectorAll('.size-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.exportSize = parseInt(btn.dataset.size, 10);
+                document.querySelectorAll('.size-btn').forEach(b => {
+                    const active = parseInt(b.dataset.size, 10) === state.exportSize;
+                    b.className = active
+                        ? 'size-btn press-effect px-3.5 py-1.5 rounded-full text-xs font-semibold bg-anthracite-700 text-white shadow-sm'
+                        : 'size-btn press-effect px-3.5 py-1.5 rounded-full text-xs font-semibold text-gray-400 hover:text-white';
+                });
+            });
+        });
+
+        // --- Contrast Theme Toggle ---
+        document.getElementById('themeToggleBtn').addEventListener('click', () => {
+            state.invertedTheme = !state.invertedTheme;
+            document.getElementById('themeLabel').textContent = state.invertedTheme ? 'Dark' : 'Classic';
+            document.getElementById('themeDot').className = state.invertedTheme
+                ? 'w-3 h-3 rounded-full bg-anthracite-900 border border-white'
+                : 'w-3 h-3 rounded-full bg-white border border-gray-500';
+            updateQR();
+        });
+
+        // --- Real-time Input Listeners ---
+        ['urlInput', 'textInput', 'emailAddress', 'emailSubject', 'wifiSsid', 'wifiPassword'].forEach(id => {
+            document.getElementById(id).addEventListener('input', updateQR);
+        });
+
+        // --- Install on iPhone Bottom Sheet Controls ---
+        const installSheetOverlay = document.getElementById('installSheetOverlay');
+        const installSheet = document.getElementById('installSheet');
+
+        function openInstallSheet() {
+            installSheetOverlay.classList.remove('hidden');
+            requestAnimationFrame(() => {
+                installSheetOverlay.classList.remove('opacity-0');
+                installSheet.classList.remove('translate-y-full');
+            });
+        }
+
+        function closeInstallSheet() {
+            installSheetOverlay.classList.add('opacity-0');
+            installSheet.classList.add('translate-y-full');
+            setTimeout(() => {
+                installSheetOverlay.classList.add('hidden');
+            }, 280);
+        }
+
+        document.getElementById('openInstallSheetBtn').addEventListener('click', openInstallSheet);
+        document.getElementById('closeInstallSheetBtn').addEventListener('click', closeInstallSheet);
+        installSheetOverlay.addEventListener('click', (e) => {
+            if (e.target === installSheetOverlay) closeInstallSheet();
+        });
+
+        // --- Initial Render ---
+        if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+        updateQR();
+        renderHistory();
+    </script>
+
+</body></html>
